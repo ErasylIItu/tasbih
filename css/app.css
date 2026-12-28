@@ -77,6 +77,7 @@ main.screen::before { content: ''; position: fixed; inset: 0; z-index: -1; backg
 .card.wide { grid-column: 1 / -1; min-height: 164px; }
 .card h2 { font-size: 18px; font-weight: 800; line-height: 1.2; }
 .card.wide h2 { font-size: 22px; }
+.card.live { min-height: 190px; background-position: center; }
 .card p { font-size: 13px; color: var(--muted); font-weight: 600; }
 .card .card-ar { position: absolute; top: 10px; right: 14px; font-family: var(--arabic); font-size: 22px; line-height: 1.8; opacity: .95; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
 .card.wide .card-ar { font-size: 30px; }
@@ -119,6 +120,11 @@ main.screen::before { content: ''; position: fixed; inset: 0; z-index: -1; backg
 .c-bg.on { opacity: 1; }
 @keyframes drift { from { transform: scale(1) translate3d(-1%, 0, 0); } to { transform: scale(1.07) translate3d(1.2%, -1%, 0); } }
 .c-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* живые сцены («Перевал», прыжки): вместо фона и чёток — одна картина */
+.c-live { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+#counter.pass #pass, #counter.jump #jump { display: block; }
+#counter.live .c-bg, #counter.live .c-fx, #counter.live .c-beads { display: none; }
+#counter.live .c-scrim { background: linear-gradient(180deg, rgba(4, 10, 22, .5), rgba(4, 10, 22, .34) 34%, rgba(4, 10, 22, 0) 52%, rgba(4, 10, 22, 0) 80%, rgba(4, 10, 22, .4)); }
 .c-scrim { position: absolute; inset: 0; pointer-events: none; background:
   linear-gradient(180deg, rgba(5, 12, 16, .78) 0%, rgba(5, 12, 16, .55) 26%, rgba(5, 12, 16, .16) 50%, rgba(5, 12, 16, .08) 70%, rgba(5, 12, 16, .5) 100%); }
 
@@ -216,6 +222,12 @@ main.screen::before { content: ''; position: fixed; inset: 0; z-index: -1; backg
   main.screen { padding-left: 32px; padding-right: 32px; }
 }
 
+/* в прыжках низ экрана свободен: там видны ноги и дорога, счёт поднят к тексту */
+#counter.jump .c-text { bottom: calc(50% + 92px); }
+#counter.jump .c-ring { top: calc(50% - 100px); width: 76px; height: 76px; margin-left: -38px; }
+#counter.jump .ring-num strong { font-size: 27px; } #counter.jump .ring-num strong.big { font-size: 21px; }
+#counter.jump .c-scrim { background: linear-gradient(180deg, rgba(4, 12, 24, .4), rgba(4, 12, 24, .26) 36%, rgba(4, 12, 24, 0) 50%, rgba(4, 12, 24, 0) 86%, rgba(4, 12, 24, .4)); }
+#counter.jump .c-dots, #counter.jump .c-plus { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .c-bg { animation: none; }
   .screen.active, .done-card, .sheet, .c-done, .sheet-wrap { animation: none; }

@@ -41,6 +41,17 @@ const Sound = {
     this.tone(1900 * p, 0.07, 0.16, 'sine', 0, 1250 * p);
     this.tone(640 * p, 0.05, 0.10, 'triangle');
   },
+  /* приземление: на лист — мягкий всплеск, на камень — глухой стук */
+  land(theme, wet) {
+    if (!this.on || !this.ctx) return;
+    const p = 0.94 + Math.random() * 0.12;
+    if (theme === 'ice') { this.tone(210 * p, 0.10, 0.22, 'sine', 0, 120 * p); this.noise(0.10, 0.26, 2600 * p); }
+    else if (theme === 'forest') { this.tone(190 * p, 0.09, 0.34, 'triangle', 0, 120 * p); this.noise(0.04, 0.2, 700 * p); }
+    else if (theme === 'desert' && !wet) { this.tone(120 * p, 0.10, 0.22, 'sine', 0, 70 * p); this.noise(0.12, 0.26, 900 * p); }
+    else if (theme === 'peaks') { this.tone(140 * p, 0.10, 0.24, 'sine', 0, 80 * p); this.noise(0.08, 0.18, 1500 * p); }
+    else if (theme === 'lotus') { this.tone(300 * p, 0.16, 0.2, 'sine', 0, 620 * p); this.noise(0.12, 0.16, 1100 * p); }
+    else { this.tone(150 * p, 0.12, 0.3, 'sine', 0, 70 * p); this.noise(0.06, 0.3, 420 * p); }
+  },
   /* мягкий звон — закончился круг */
   chime() {
     if (!this.on || !this.ctx) return;

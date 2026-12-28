@@ -206,6 +206,17 @@ const SEQ = {
   prayerShort: [
     ['subhan', 33, 'sea', 1], ['hamd', 33, 'sakura', 2], ['akbar', 33, 'mosque', 3], ['tahlilFull', 1, 'aurora', 4]
   ],
+  /* сцена «Перевал» (js/pass.js): 33 + 33 + 33 + 1 = 100 шагов дороги */
+  prayerPass: [
+    ['subhan', 33, 'pass', 1], ['hamd', 33, 'pass', 2], ['akbar', 33, 'pass', 3], ['tahlilFull', 1, 'pass', 4]
+  ],
+  /* прыжки (js/jump.js): 100 прыжков */
+  jumpLotus: [['hamd', 100, 'lotus', 1]],
+  jumpStones: [['istighfar', 100, 'stones', 1]],
+  jumpIce: [['akbar', 100, 'ice', 1]],
+  jumpPeaks: [['subhanBihamdih', 100, 'peaks', 1]],
+  jumpForest: [['tahlil', 100, 'forest', 1]],
+  jumpDesert: [['salawatNabi', 100, 'desert', 1]],
   prayerFull: [
     ['istighfar', 3, 'falls', 1], ['salam', 1, 'alpine', 2], ['ainni', 1, 'orchard', 3],
     ['kursi1', 1, 'desert', 4], ['kursi2', 1, 'desert', 4], ['kursi3', 1, 'desert', 4], ['kursi4', 1, 'desert', 4],
@@ -250,6 +261,10 @@ const UI = {
     morning: 'Утренние азкары', evening: 'Вечерние азкары',
     short: 'Краткий', shortSub: 'Субханаллаһ 33, Альхамдулилляһ 33, Аллаһу Акбар 33 и тахлиль',
     full: 'Полный', fullSub: '8 шагов: истигфар, дуа, Аят аль-Курси, тасбих и тахлиль',
+    live: 'Живые сцены', jumpLotus: 'Листья на воде', jumpLotusSub: 'Альхамдулилляһ · 100 прыжков', jumpStones: 'Камни над лавой', jumpStonesSub: 'Астагфируллаһ · 100 прыжков',
+    jumpIce: 'Льдины и сияние', jumpIceSub: 'Аллаһу Акбар · 100 прыжков', jumpPeaks: 'Над облаками', jumpPeaksSub: 'Субханаллаһи ва бихамдиһ · 100 прыжков',
+    jumpForest: 'Ночной лес', jumpForestSub: 'Ля иляһа илляллаһ · 100 прыжков', jumpDesert: 'Путь к оазису', jumpDesertSub: 'Салауат · 100 прыжков',
+    pass: 'Перевал', passSub: '33 · 33 · 33 · 1 как дорога: спуск, река, подъём и рассвет', passSteps: ['Спуск', 'Река', 'Подъём', 'Вершина'],
     of: 'из', part: 'часть', times: 'раз',
     hint: 'Нажимайте на нижнюю половину экрана',
     goal: 'Цель', custom: 'Своя', noLimit: 'Без цели', save: 'Готово', cancel: 'Отмена',
@@ -276,6 +291,10 @@ const UI = {
     morning: 'Таңғы зікірлер', evening: 'Кешкі зікірлер',
     short: 'Қысқа', shortSub: 'Субханаллаһ 33, Әлхамдулилләһ 33, Аллаһу әкбар 33 және тәһлил',
     full: 'Толық', fullSub: '8 қадам: истиғфар, дұға, Аятул-Күрси, тәсбих және тәһлил',
+    live: 'Жанды көріністер', jumpLotus: 'Судағы жапырақтар', jumpLotusSub: 'Әлхамдулилләһ · 100 секіріс', jumpStones: 'Лава үстіндегі тастар', jumpStonesSub: 'Астағфируллаһ · 100 секіріс',
+    jumpIce: 'Мұз бен шұғыла', jumpIceSub: 'Аллаһу әкбар · 100 секіріс', jumpPeaks: 'Бұлттан биік', jumpPeaksSub: 'Субханаллаһи уә бихамдиһ · 100 секіріс',
+    jumpForest: 'Түнгі орман', jumpForestSub: 'Лә иләһә иллаллаһ · 100 секіріс', jumpDesert: 'Оазиске жол', jumpDesertSub: 'Салауат · 100 секіріс',
+    pass: 'Асу', passSub: '33 · 33 · 33 · 1 жол ретінде: еңіс, өзен, өр және таң', passSteps: ['Еңіс', 'Өзен', 'Өр', 'Шың'],
     of: '/', part: 'бөлім', times: 'рет',
     hint: 'Экранның төменгі жартысын басыңыз',
     goal: 'Мақсат', custom: 'Өз саным', noLimit: 'Шексіз', save: 'Дайын', cancel: 'Болдырмау',

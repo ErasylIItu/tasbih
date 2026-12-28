@@ -52,8 +52,8 @@ function streak() {
 const fmt = (n) => n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '') + 'k' : String(n);
 
 /* ---------- навигация ---------- */
-const CARD_BG = { prayer: 'mosque', zikr: 'forest', salawat: 'dusk', istighfar: 'falls', morning: 'dawn', evening: 'desert' };
-const CARD_AR = { prayer: 'سُبْحَانَ اللَّهِ', zikr: 'ذِكْر', salawat: 'صَلَاة', istighfar: 'اِسْتِغْفَار', morning: 'الصَّبَاح', evening: 'الْمَسَاء' };
+const CARD_BG = { pass: 'alpine', jumpLotus: 'lotus.jpg', jumpStones: 'stones.jpg', jumpIce: 'ice.jpg', jumpPeaks: 'peaks.jpg', jumpForest: 'wood.jpg', jumpDesert: 'oasis.jpg', prayer: 'mosque', zikr: 'forest', salawat: 'dusk', istighfar: 'falls', morning: 'dawn', evening: 'desert' };
+const CARD_AR = { pass: 'سُبْحَانَ اللَّهِ', jumpLotus: 'الْحَمْدُ لِلَّهِ', jumpStones: 'أَسْتَغْفِرُ اللَّهَ', jumpIce: 'اللَّهُ أَكْبَرُ', jumpPeaks: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', jumpForest: 'لَا إِلَٰهَ إِلَّا اللَّهُ', jumpDesert: 'صَلَاة', prayer: 'سُبْحَانَ اللَّهِ', zikr: 'ذِكْر', salawat: 'صَلَاة', istighfar: 'اِسْتِغْفَار', morning: 'الصَّبَاح', evening: 'الْمَسَاء' };
 
 function go(hash) { location.hash = hash; }
 function back() { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else go('#home'); }
@@ -89,7 +89,7 @@ function renderHome() {
   const weekSum = week.reduce((a, d) => a + d.n, 0);
   const ps = planStats();
   const card = (id, href, wide, sub) => `
-    <button class="card${wide ? ' wide' : ''}" type="button" data-go="${href}" style="background-image:url(img/bg/${CARD_BG[id]}.webp)">
+    <button class="card${wide ? ' wide' : ''}${id.startsWith('jump') ? ' live' : ''}" type="button" data-go="${href}" style="background-image:url(img/bg/${CARD_BG[id].includes('.') ? CARD_BG[id] : CARD_BG[id] + '.webp'})">
       <span class="card-ar" lang="ar" dir="rtl" aria-hidden="true">${CARD_AR[id]}</span>
       <h2>${t[id]}</h2>${sub ? `<p>${sub}</p>` : ''}
     </button>`;
@@ -113,6 +113,10 @@ function renderHome() {
         ${week.map((d, i) => `<div class="bar${i === 6 ? ' today' : ''}"><i style="height:${Math.round((d.n / max) * 100)}%"></i><span>${t.days[d.date.getDay()]}</span></div>`).join('')}
       </div>
     </section>
+    <h2 class="sec">${t.live}</h2>
+    <nav class="grid" style="margin-bottom:16px">
+      ${['jumpLotus', 'jumpForest', 'jumpIce', 'jumpPeaks', 'jumpStones', 'jumpDesert'].map((id) => card(id, '#seq/' + id, false, t[id + 'Sub'])).join('')}${card('pass', '#seq/prayerPass', true, t.passSub)}
+    </nav>
     <nav class="grid">
       ${card('prayer', '#prayer', true, t.prayerSub)}
       ${card('zikr', '#list/zikr')}${card('salawat', '#list/salawat')}
@@ -121,7 +125,7 @@ function renderHome() {
     </nav>
     <button class="row-btn" type="button" data-go="#remind">${icon('bell')}<div><b>${t.reminders}</b><small>${store.reminders.join(' · ') || t.remindersSub}</small></div>${icon('next')}</button>
     <button class="row-btn" type="button" id="homeSound" aria-pressed="${store.sound}">${icon(store.sound ? 'sound' : 'mute')}<div><b>${t.sound}</b><small>${store.sound ? 'On' : 'Off'}</small></div></button>
-    <p class="note">v6</p>  </div>`;
+    <p class="note">v12</p>  </div>`;
   show('home');
 }
 
@@ -144,7 +148,7 @@ function renderPrayer() {
       <h2>${title}</h2><p>${sub}</p>
     </button>`;
   $('#list').innerHTML = `<div class="wrap">${pageHead(t.prayer)}
-    <div class="grid">${opt('prayerShort', t.short, t.shortSub, 'sea')}${opt('prayerFull', t.full, t.fullSub, 'aurora')}</div></div>`;
+    <div class="grid">${opt('prayerShort', t.short, t.shortSub, 'sea')}${opt('prayerFull', t.full, t.fullSub, 'aurora')}${opt('prayerPass', t.pass, t.passSub, 'alpine')}</div></div>`;
   show('list'); $('#list').scrollTop = 0;
 }
 
@@ -166,6 +170,19 @@ function renderList(cat) {
 /* ---------- счётчик ---------- */
 const beads = new Beads($('#beads'));
 const fx = new Fx($('#fx'));
+const pass = new Pass($('#pass')), jump = new Jump($('#jump'));
+jump.onLand = (theme, wet) => Sound.land(theme, wet);
+/* модели не скачались (нет сети) — открываем тот же счёт с чётками */
+jump.onFail = () => { if (S.live === jump) route(); };
+window.addEventListener('load', () => setTimeout(() => jump.load(), 1500));
+/* сцена, которая рисует себя сама, или null — обычные чётки с фоном */
+function liveScene(name) {
+  if (name === 'pass') { pass.setDay(dayKey()); return pass; }
+  if (JUMP_THEMES[name]) return jump.open(name, dayKey()) ? jump : null;
+  return null;
+}
+/* шагов дороги пройдено: все прошлые этапы плюс текущий счёт */
+const passPos = () => S.steps.slice(0, S.idx).reduce((a, s) => a + s.n, 0) + S.count;
 const S = { kind: '', id: '', cat: '', steps: [], idx: 0, count: 0, target: 0, locked: false, groups: 1 };
 /* отложенные действия шага (переход, завершение, смена текста): отменяются при уходе, сбросе и новом шаге */
 let stepTimers = [];
@@ -175,7 +192,7 @@ let bgFlip = false, raf = 0, lastT = 0, wake = null;
 
 function loop(ts) {
   const dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016); lastT = ts;
-  beads.step(dt); beads.draw(); fx.frame(dt);
+  if (S.live) { S.live.step(dt); S.live.draw(); } else { beads.step(dt); beads.draw(); fx.frame(dt); }
   raf = requestAnimationFrame(loop);
 }
 function startLoop() { if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(loop); } }
@@ -186,7 +203,7 @@ document.addEventListener('visibilitychange', () => {
   if (!$('#counter').classList.contains('active')) return;
   if (document.hidden) stopLoop(); else { startLoop(); keepAwake(); }
 });
-window.addEventListener('resize', () => { if ($('#counter').classList.contains('active')) { beads.resize(); fx.resize(); fx.setScene(S.scene); fitText(); } });
+window.addEventListener('resize', () => { if ($('#counter').classList.contains('active')) { if (S.live) S.live.resize(); else { beads.resize(); fx.resize(); fx.setScene(S.scene); } fitText(); } });
 
 function setBg(scene) {
   const a = $('#bgA'), b = $('#bgB'), on = bgFlip ? a : b, off = bgFlip ? b : a;
@@ -204,12 +221,12 @@ function paintStep(animate) {
     box.className = 'c-text ' + sizeClass(z.ar); box.scrollTop = 0; fitText();
   };
   if (animate) { box.classList.add('out'); later(fill, 300); } else fill();
-  if (S.scene !== st.scene || !animate) setBg(st.scene);
+  if (S.live) S.live.set(passPos(), !animate); else if (S.scene !== st.scene || !animate) setBg(st.scene);
   S.target = st.n;
   beads.set(S.count, S.target, true);
   if (S.kind === 'seq') {
-    const title = S.id.startsWith('prayer') ? t.prayer : t[S.id];
-    $('#cLabel').textContent = `${title} · ${st.g} ${t.of} ${S.groups}`;
+    const title = S.live === pass ? t.passSteps[st.g - 1] : S.id.startsWith('prayer') ? t.prayer : t[S.id];
+    $('#cLabel').textContent = S.groups > 1 ? `${title} · ${st.g} ${t.of} ${S.groups}` : title;
     $('#cDots').innerHTML = Array.from({ length: S.groups }, (_, i) => `<i class="${i + 1 < st.g ? 'done' : i + 1 === st.g ? 'cur' : ''}"></i>`).join('');
   } else { $('#cLabel').textContent = S.kind === 'task' ? t.plan : t[S.cat]; $('#cDots').innerHTML = ''; }
   $('#cRing').classList.remove('done');
@@ -237,7 +254,12 @@ function paintChrome() {
 }
 function enterCounter() {
   $('#cDone').hidden = true; S.locked = false;
-  show('counter'); beads.resize(); fx.resize();
+  S.live = liveScene(S.steps[0].scene);
+  /* нет WebGL — тот же счёт на обычном фоне с чётками */
+  if (!S.live) S.steps.forEach((s) => { if (JUMP_THEMES[s.scene]) s.scene = { lotus: 'sea', stones: 'dusk', ice: 'aurora', peaks: 'alpine', forest: 'forest', desert: 'desert' }[s.scene]; });
+  const cl = $('#counter').classList; cl.toggle('live', !!S.live); cl.toggle('pass', S.live === pass); cl.toggle('jump', S.live === jump);
+  show('counter');
+  if (S.live) S.live.resize(); else { beads.resize(); fx.resize(); }
   paintChrome(); paintStep(false); startLoop(); keepAwake();
 }
 function openSeq(id) {
@@ -259,8 +281,8 @@ function tap() {
   S.count++; addCount(1);
   if (S.kind === 'one') store.counts[S.id] = S.count;
   if (S.kind === 'task') store.planDone[S.id] = S.count;
-  beads.set(S.count, S.target); beads.tap();
-  Sound.click(); haptic(10);
+  if (S.live) { S.live.set(passPos()); S.live.tap(); } else { beads.set(S.count, S.target); beads.tap(); }
+  if (S.live !== jump) Sound.click(); haptic(10);
   const plus = $('#cPlus'); plus.classList.remove('go'); void plus.offsetWidth; plus.classList.add('go');
   const ring = $('#cRing'); ring.classList.add('bump'); setTimeout(() => ring.classList.remove('bump'), 120);
   paintCount();
@@ -269,7 +291,7 @@ function tap() {
     S.locked = true; ring.classList.add('done'); haptic([30, 50, 30]);
     const last = S.idx >= S.steps.length - 1;
     last ? Sound.finish() : Sound.chime();
-    later(last ? finish : nextStep, last ? 1100 : 850);
+    later(last ? finish : nextStep, last ? (S.live ? 4600 : 1100) : 850);
   } else if (S.target <= 0 && S.count % 33 === 0) { Sound.chime(); haptic([30, 50, 30]); }
 }
 function nextStep() {
