@@ -59,9 +59,11 @@ function go(hash) { location.hash = hash; }
 function back() { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else go('#home'); }
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
-  if (id !== 'counter') { stopLoop(); releaseWake(); }
+  if (id !== 'counter') { clearStepTimers(); stopLoop(); releaseWake(); }
 }
+let shownDay = dayKey();
 function route() {
+  shownDay = dayKey();
   const h = location.hash.replace(/^#/, '') || 'home', p = h.split('/');
   document.documentElement.lang = store.lang === 'kz' ? 'kk' : 'ru';
   document.title = L().app;
@@ -76,6 +78,10 @@ function route() {
   renderHome();
 }
 window.addEventListener('hashchange', () => { sessionStorage.setItem('nav', '1'); route(); });
+/* приложение вернули на экран уже в другой день: обновляем статистику и план */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && shownDay !== dayKey() && /^#?(home|plan|task\/.*)?$/.test(location.hash)) route();
+});
 
 /* ---------- главная ---------- */
 function renderHome() {
@@ -161,6 +167,10 @@ function renderList(cat) {
 const beads = new Beads($('#beads'));
 const fx = new Fx($('#fx'));
 const S = { kind: '', id: '', cat: '', steps: [], idx: 0, count: 0, target: 0, locked: false, groups: 1 };
+/* отложенные действия шага (переход, завершение, смена текста): отменяются при уходе, сбросе и новом шаге */
+let stepTimers = [];
+function later(fn, ms) { stepTimers.push(setTimeout(fn, ms)); }
+function clearStepTimers() { stepTimers.forEach(clearTimeout); stepTimers = []; }
 let bgFlip = false, raf = 0, lastT = 0, wake = null;
 
 function loop(ts) {
@@ -187,12 +197,13 @@ function setBg(scene) {
 function sizeClass(ar) { const n = ar.replace(/[ً-ْٰۖ-ۭ]/g, '').length; return n <= 22 ? 's1' : n <= 62 ? 's2' : n <= 130 ? 's3' : 's4'; }
 
 function paintStep(animate) {
+  clearStepTimers();
   const t = L(), lang = store.lang, st = S.steps[S.idx], z = Z[st.key], box = $('#cText');
   const fill = () => {
     $('#cAr').textContent = z.ar; $('#cTr').textContent = z.t.kz; $('#cMn').textContent = z.m[lang];
     box.className = 'c-text ' + sizeClass(z.ar); box.scrollTop = 0; fitText();
   };
-  if (animate) { box.classList.add('out'); setTimeout(fill, 300); } else fill();
+  if (animate) { box.classList.add('out'); later(fill, 300); } else fill();
   if (S.scene !== st.scene || !animate) setBg(st.scene);
   S.target = st.n;
   beads.set(S.count, S.target, true);
@@ -258,12 +269,12 @@ function tap() {
     S.locked = true; ring.classList.add('done'); haptic([30, 50, 30]);
     const last = S.idx >= S.steps.length - 1;
     last ? Sound.finish() : Sound.chime();
-    setTimeout(last ? finish : nextStep, last ? 1100 : 850);
+    later(last ? finish : nextStep, last ? 1100 : 850);
   } else if (S.target <= 0 && S.count % 33 === 0) { Sound.chime(); haptic([30, 50, 30]); }
 }
 function nextStep() {
   S.idx++; S.count = 0; paintStep(true);
-  setTimeout(() => { $('#cText').classList.remove('out'); S.locked = false; }, 340);
+  later(() => { $('#cText').classList.remove('out'); S.locked = false; }, 340);
 }
 function finish() {
   const t = L(), seq = S.kind === 'seq', task = S.kind === 'task';
@@ -303,7 +314,7 @@ $('#btnBack').addEventListener('click', () => { save(true); back(); });
 $('#btnSound').addEventListener('click', () => { store.sound = !store.sound; Sound.on = store.sound; save(true); Sound.unlock(); Sound.click(); paintChrome(); });
 $('#btnReset').addEventListener('click', () => {
   if (S.kind === 'seq') { S.idx = 0; S.count = 0; S.locked = false; paintStep(false); }
-  else { S.count = 0; if (S.kind === 'task') store.planDone[S.id] = 0; else store.counts[S.id] = 0; save(true); S.locked = false; beads.set(0, S.target); paintCount(); $('#cRing').classList.remove('done'); }
+  else { clearStepTimers(); S.count = 0; if (S.kind === 'task') store.planDone[S.id] = 0; else store.counts[S.id] = 0; save(true); S.locked = false; beads.set(0, S.target); paintCount(); $('#cRing').classList.remove('done'); }
 });
 
 /* ---------- выбор цели ---------- */
@@ -372,7 +383,6 @@ function exportCalendar() {
 /* ---------- запуск ---------- */
 Sound.on = store.sound;
 document.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
-route();
 /* офлайн-кэш включается только на настоящем сайте (https), а не при разработке на localhost */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
@@ -467,3 +477,6 @@ function openTask(key) {
   Object.assign(S, { kind: 'task', id: key, cat: CAT_OF[key] || 'zikr', steps: [{ key, n, scene: SCENE_OF[key] || 'forest', g: 1 }], idx: 0, count, groups: 1, scene: '' });
   enterCounter();
 }
+
+/* первый экран открываем в самом конце, когда все константы выше уже объявлены */
+route();
