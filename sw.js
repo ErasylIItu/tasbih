@@ -1,8 +1,8 @@
 /* Офлайн. При изменении файлов меняйте номер версии. */
-const VERSION = 'tasbih-v12';
+const VERSION = 'tasbih-v13';
 const SHELL = [
-  './', 'index.html', 'css/app.css', 'js/data.js', 'js/engine.js', 'js/pass.js', 'js/jump-gl.js', 'js/jump.js', 'models/jump.bin', 'js/app.js', 'manifest.webmanifest',
-  'img/bg/lotus.jpg', 'img/bg/stones.jpg', 'img/bg/ice.jpg', 'img/bg/peaks.jpg', 'img/bg/wood.jpg', 'img/bg/oasis.jpg', 'img/icons/icon-180.png', 'img/icons/icon-192.png', 'img/icons/icon-512.png',
+  './', 'index.html', 'css/app.css', 'js/data.js', 'js/engine.js', 'js/pass.js', 'js/jump-gl.js', 'js/jump.js', 'js/garden.js', 'models/jump.bin', 'models/garden.bin', 'js/app.js', 'manifest.webmanifest',
+  'img/bg/garden.jpg', 'img/bg/lotus.jpg', 'img/bg/stones.jpg', 'img/bg/ice.jpg', 'img/bg/peaks.jpg', 'img/bg/wood.jpg', 'img/bg/oasis.jpg', 'img/icons/icon-180.png', 'img/icons/icon-192.png', 'img/icons/icon-512.png',
   ...['forest', 'falls', 'alpine', 'orchard', 'desert', 'sea', 'sakura', 'mosque', 'aurora', 'dawn', 'dusk'].map((n) => `img/bg/${n}.webp`)
 ];
 

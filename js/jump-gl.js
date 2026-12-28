@@ -5,11 +5,19 @@ const JUMP_SST = `
     float sst(float a,float b,float x){ x=clamp((x-a)/(b-a),0.,1.); return x*x*(3.-2.*x); }
     vec2 sst(vec2 a,vec2 b,vec2 x){ x=clamp((x-a)/(b-a),0.,1.); return x*x*(3.-2.*x); }`;
 const JUMP_GLSL = {
+  none: `#version 300 es
+    precision mediump float; void main(){}`,
   /* общее: туман, свет неба, перевод яркости в цвет экрана */
-  head: `#version 300 es
+  ver: '#version 300 es\n',
+  head: `
     precision highp float; precision highp int;${JUMP_SST}
     uniform vec3 uCam,uSun,uSunC,uAmb,uGnd,uFog; uniform vec4 uMist; uniform float uDens,uPlane,uT,uPass,uFront;
     uniform sampler2D uDet,uWav,uMap; uniform vec4 uMapB;
+    #ifdef GARDEN
+    /* тени от солнца для сада */
+    uniform highp sampler2DShadow uShM; uniform mat4 uSVP; uniform float uShE;
+    float sun(vec3 w){ vec3 q=(uSVP*vec4(w,1.)).xyz*.5+.5; vec2 e=min(q.xy,1.-q.xy); float s=0.; for(int i=0;i<4;i++) s+=texture(uShM,vec3(q.xy+vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*uShE,q.z)); return mix(1.,s*.25,sst(0.,.06,min(e.x,e.y))); }
+    #endif
     vec3 fogc(vec3 d){ float s=max(dot(d,uSun),0.); return uFog + uSunC*(pow(s,5.)*.10+pow(s,24.)*.16); }
     vec3 haze(vec3 c, vec3 w){
       vec3 d=w-uCam; float l=length(d); d/=l; float k=l*uDens; k=1.-exp(-k*k*1.25);
@@ -21,37 +29,38 @@ const JUMP_GLSL = {
     precision highp float; precision highp int;${JUMP_SST}
     layout(location=0) in vec4 aP; layout(location=1) in vec4 aN; layout(location=2) in vec4 aC; layout(location=3) in vec4 aB;
     layout(location=4) in vec4 i0; layout(location=5) in vec4 i1; layout(location=6) in vec4 i2; layout(location=7) in vec4 i3;
-    uniform mat4 uVP; uniform float uScale,uBud,uT,uWind,uFront,uFish;
-    out vec3 vW,vN,vO; out vec4 vC,vT; out float vL;
+    uniform mat4 uVP; uniform float uScale,uBud,uT,uWind,uFront,uFish,uRad,uPalm;
+    out vec3 vW,vN,vO; out vec4 vC,vT; out float vL,vA;
     void main(){
-      float g=max(i1.z,.001); vec3 a=aB.xyz*uBud, p=(a+(aP.xyz-a)*g)*uScale; vO=p;
+      /* пальма: цветы и финики растут отдельно от дерева */
+      float g=max(uPalm>.5 && aC.a>.45 ? min(i3.w*2.,1.) : i1.z,.001); vA=i3.w; vec3 a=aB.xyz*uBud, p=(a+(aP.xyz-a)*g)*uScale; vO=p;
       p*=i1.xyx; vec3 n=normalize(aN.xyz/i1.xyx);
       if(uFish>.5) p.x+=sin(uT*7.+i1.w*9.+aN.w*7.)*aN.w*.11;
       float c=cos(i0.w), s=sin(i0.w); p=vec3(c*p.x+s*p.z,p.y,c*p.z-s*p.x); n=vec3(c*n.x+s*n.z,n.y,c*n.z-s*n.x);
       p.y+=dot(p.xz,i3.xy); n=normalize(n-vec3(i3.x,0.,i3.y)*n.y);
       vec3 w=p+i0.xyz;
       if(uFish<.5){ float k=aN.w*uWind*i1.y, f=uT*1.25+w.x*.35+w.z*.22; w.x+=k*(sin(f)*.09+sin(f*2.7+aP.x*.002+i1.w*6.)*.035); w.z+=k*(cos(f*.8)*.05+sin(f*3.1+aP.z*.002)*.03); w.y-=k*sin(f*2.3+aP.y*.003)*.018; }
-      vL=sst(0.,14.,uFront+w.z); vW=w; vN=n; vC=aC; vT=i2; gl_Position=uVP*vec4(w,1.);
+      vL=uRad>0. ? sst(uRad+2.5,uRad-2.5,length(w.xz)) : sst(0.,14.,uFront+w.z); vW=w; vN=n; vC=aC; vT=i2; gl_Position=uVP*vec4(w,1.);
     }`,
   /* ноги: каждая вершина держится за одну-две кости */
   legV: `#version 300 es
     precision highp float; precision highp int;${JUMP_SST}
     layout(location=0) in vec4 aP; layout(location=1) in vec4 aN; layout(location=2) in vec4 aC; layout(location=3) in vec4 aB;
     uniform mat4 uVP,uM,uB[6]; uniform float uScale;
-    out vec3 vW,vN,vO; out vec4 vC,vT; out float vL;
+    out vec3 vW,vN,vO; out vec4 vC,vT; out float vL,vA;
     void main(){
       float k=aB.z/255.; mat4 b=uB[int(aB.x+.5)]*k+uB[int(aB.y+.5)]*(1.-k); vO=aP.xyz*uScale;
-      vec4 w=uM*(b*vec4(vO,1.)); vN=(uM*(b*vec4(aN.xyz,0.))).xyz; vW=w.xyz; vC=aC; vT=vec4(1.); vL=1.; gl_Position=uVP*w;
+      vec4 w=uM*(b*vec4(vO,1.)); vN=(uM*(b*vec4(aN.xyz,0.))).xyz; vW=w.xyz; vC=aC; vT=vec4(1.); vL=1.; vA=0.; gl_Position=uVP*w;
     }`,
-  /* материалы: 0 обычный, 1 лист кувшинки, 2 лепесток, 3 листва, 4 камень, 5 дерево, 6 лёд, 7 земля, 8 ноги */
+  /* материалы: 0 обычный, 1 лист кувшинки, 2 лепесток, 3 листва, 4 камень, 5 дерево, 6 лёд, 7 земля, 8 ноги, 9 финиковая пальма и цветы, 10 мрамор */
   meshF: `
-    in vec3 vW,vN,vO; in vec4 vC,vT; in float vL; out vec4 o;
-    uniform int uMat; uniform vec4 uDead,uCover,uFoot[2]; uniform vec3 uGrass,uGrass2,uSoil,uBed,uRock; uniform float uClip,uLava,uCovL,uField;
+    in vec3 vW,vN,vO; in vec4 vC,vT; in float vL,vA; out vec4 o;
+    uniform int uMat; uniform vec4 uDead,uCover,uFoot[2]; uniform vec3 uGrass,uGrass2,uSoil,uBed,uRock; uniform float uClip,uLava,uCovL,uField,uRad;
     vec3 tri(vec3 p, vec3 n){ vec3 b=abs(n); b*=b; b/=b.x+b.y+b.z; return texture(uDet,p.zy).rgb*b.x+texture(uDet,p.xz).rgb*b.y+texture(uDet,p.xy).rgb*b.z; }
     vec3 bump(vec3 n, vec3 w, float h, float k){ vec3 dx=dFdx(w),dy=dFdy(w),r1=cross(dy,n),r2=cross(n,dx); float d=dot(dx,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-k*g+n*1e-9); }
     void main(){
       if(uClip>.5 && vW.y<uPlane-.015) discard;
-      vec3 V=uCam-vW; float dist=length(V); V/=dist; vec3 n=normalize(vN); vec4 col=vC; col.rgb*=col.rgb; vec3 c=col.rgb*(uMat==3 && col.r>col.g ? vec3(1.) : vT.rgb); float gloss=col.a, back=0., near=exp(-dist*.09), glow=0.;
+      vec3 V=uCam-vW; float dist=length(V); V/=dist; vec3 n=normalize(vN); vec4 col=vC; col.rgb*=col.rgb; vec3 c=col.rgb*((uMat==3 && (col.r>col.g||max(vT.r,vT.b)>1.6)) || uMat==9 ? vec3(1.) : vT.rgb); if(uMat==3 && max(vT.r,vT.b)>1.6 && col.g>=col.r) c=mix(c,vT.rgb*.32,sst(.50,.60,texture(uDet,vO.xz*.55+vO.y*.41).r)); float gloss=col.a, back=0., near=exp(-dist*.09), glow=0.;
       if(uMat==1){
         float r=length(vO.xz), a=atan(vO.z,vO.x), k=11., q=abs(fract(a*k/6.2832)-.5)*2., w1=q*r*.28, fork=abs(fract(a*k/3.1416+.5)-.5)*r*.28;
         float v=sst(.022*(1.2-r),.004,.28*r-w1)+.7*sst(.014,.003,.14*r-fork)*sst(.35,.6,r);
@@ -83,13 +92,30 @@ const JUMP_GLSL = {
         if(y<.0){ float ca=texture(uWav,vW.xz*.35+uT*.02).b*texture(uWav,vW.xz*.31-uT*.017+.4).b; c=mix(c,uBed*(.55+.9*f.r)*(.7+.6*g.g),sst(.0,-.12,y))*(.7+3.2*ca*ca); }
         float wet=sst(.16,.0,y); c*=1.-.45*wet; n=bump(n,vW,f.r*.14+g.r*.02,near); gloss=.06+.5*wet;
         gloss*=step(0.,y);
+        #ifdef GARDEN
+        /* песок с рябью → трава; вокруг бассейна плитка */
+        { float q=length(vW.xz)+(f.r-.5)*4.+(d.r-.5)*3., lush=sst(uRad+1.6,uRad-1.6,q), ph=dot(vW.xz,vec2(1.3,3.1))*2.6+d.r*24., kk=exp(-dist*.05); vec3 sd=uSoil*(.70+.55*d.r)*(.93+.07*sin(ph)*kk)*(.86+.28*g.g); vec3 sn=normalize(normalize(vN)-vec3(1.3,0.,3.1)*cos(ph)*.055*kk);
+          gr=mix(gr,gr*vec3(1.35,1.18,.62),sst(.52,.8,d.g)*.5); c=mix(sd,gr,lush); n=normalize(mix(sn,n,lush)); gloss=.05;
+          vec2 p=abs(vW.xz), r=abs(vec2(vW.x+vW.z,vW.x-vW.z))*.7071; float st=min(max(p.x,p.y),max(r.x,r.y))-2.84, rr=length(vW.xz), th=atan(vW.x,vW.z), sq=(rr-11.5)/13.5-(th<0.?th+6.2831853:th)/6.2831853, si=floor(sq+.5), ax=si<-.5?9.:abs(sq-si)*13.5; if(vW.z>0.&&vW.z<12.5) ax=min(ax,abs(vW.x)); float al=max(sst(1.55,1.50,st),sst(1.06+(f.g-.5)*.10,.99+(f.g-.5)*.10,ax)*sst(uRad+10.,uRad+3.,rr)), pv=al;
+          if(pv>0.){ vec2 a=abs(fract(vW.xz*.9)-.5), b=abs(fract(vec2(vW.x+vW.z,vW.x-vW.z)*.6364)-.5); float ln=min(min(a.x,a.y),min(b.x,b.y)), e=.012+dist*.0011; vec3 tl=mix(vec3(.52,.43,.31),vec3(.62,.54,.42),step(.25,max(a.x,a.y)-.0)*step(max(b.x,b.y),.36))*(.72+.5*f.r)*(.85+.3*g.r); tl=mix(tl,vec3(.12,.27,.27),st>1.55?sst(.06,.03,abs(ax-.84)):max(sst(.10,.05,abs(st-1.32))*step(1.02,ax),0.)); tl*=mix(.62,1.,sst(e*.4,e*1.6,ln)); c=mix(c,tl,pv); n=normalize(mix(n,vec3(0.,1.,0.),pv*.8)); gloss=mix(gloss,.22,pv); } }
+        #endif
       } else if(uMat==8){
         float cloth=1.-step(.2,gloss); vec3 d=texture(uDet,vO.xz*1.3+vO.y*.9).rgb, f=texture(uDet,vec2(vO.x+vO.z,vO.y-vO.z)*7.).rgb;
         float tw=sin((vO.x*1.1+vO.y+vO.z*.8)*900.)*exp(-dist*.9); c*=mix(.97+.04*f.r,(.78+.40*d.r)*(.90+.20*f.g)*(1.+.07*tw),cloth); n=bump(n,vW,d.r*.022*cloth+f.r*.0012,1.);
         gloss=mix(.30,.05,cloth);
+      } else if(uMat==10){
+        vec3 d=tri(vO*.35,n), f=tri(vO*1.1,n); float v=sst(.13,.0,d.b*.7+f.b*.3); c*=(.88+.20*d.r)*(.94+.10*f.r); c=mix(c,c*vec3(.72,.68,.62),v*.45); gloss=.42;
+      } else if(uMat==9){
+        if(gloss<.2){ c*=vT.rgb*(.80+.4*texture(uDet,vO.xz*.5+vO.y*.3).r); back=.95; gloss=.24; if(dot(n,V)<0.) n=normalize(n+V*.6); }
+        else if(gloss<.45){ vec3 d=tri(vO*vec3(2.2,.9,2.2),n), f=tri(vO*vec3(7.,3.,7.),n); c*=(.55+.9*d.r)*(.75+.5*f.r); n=bump(n,vW,f.r*.02+d.b*.02,near); gloss=.10; }
+        else if(gloss<.7){ back=.8; gloss=.12; c*=1.08; }
+        else { float rp=sst(.1,1.,vA*2.-1.); c=mix(vec3(.24,.30,.05),c,rp)*(.85+.3*vT.w); back=.30; gloss=.62; }
       } else c*=.8+.4*tri(vO*3.,n).r;
-      if(uDead.a>0. && uMat!=8){ float l=dot(c,vec3(.33,.5,.17)); c=mix(mix(c,l*uDead.rgb,uDead.a),c,vL); }
+      if(uDead.a>0. && uMat!=8 && uRad<=0.){ float l=dot(c,vec3(.33,.5,.17)); c=mix(mix(c,l*uDead.rgb,uDead.a),c,vL); }
       float shade=ground(vW.xz).g; shade=mix(1.,shade,step(vW.y,ground(vW.xz).x+1.2)*(uMat==3?.5:1.));
+      #ifdef GARDEN
+      shade*=uMat==9 && vC.a<.2 ? mix(1.,sun(vW+uSun*.45),.65) : uMat==3 ? mix(1.,sun(vW+uSun*.15),.8) : sun(vW+uSun*.10+normalize(vN)*.05);
+      #endif
       for(int i=0;i<2;i++){ vec3 q=vW-uFoot[i].xyz; float h=max(-q.y,0.), r=.115+h*.22; q.z*=.62; if(uMat!=8 && q.y<.06) shade*=1.-uFoot[i].w*.62/(1.+h*3.2)*exp(-dot(q.xz,q.xz)/(r*r)); }
       float ao=mix(.55+.45*shade,1.,.15);
       float nl=dot(n,uSun), dif=mix(max(nl,0.),max(nl*.6+.4,0.),back*.5), nv=max(dot(n,V),0.);
@@ -99,6 +125,21 @@ const JUMP_GLSL = {
       r+=mix(uFog,uAmb*1.4,clamp(reflect(-V,n).y,0.,1.))*(.03+.75*pow(1.-nv,5.))*gloss*ao+c*glow*uAmb;
       if(uLava>0.) r+=uLava*(1.-vL)*vec3(1.7,.36,.05)*(.12+c)*clamp(.72-n.y*.72,0.,1.)*exp(-max(vW.y-uPlane,0.)*.6)*2.2;
       o=vec4(enc(haze(r,vW)),1.);
+    }`,
+  /* снимок дерева: цвет и направление поверхности */
+  shotF: `
+    in vec3 vW,vN,vO; in vec4 vC,vT; in float vL,vA; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform int uMat;
+    void main(){ vec3 n=normalize(vN), c=vC.rgb*vC.rgb; float leaf=uMat==3||vC.a<.2?1.:0.; if(n.z<0.) n=leaf>.5?normalize(n+vec3(0.,0.,.7)):n; c*=.80+.4*texture(uDet,vO.xz*.5+vO.y*.3).r; if(vC.a>.45&&uMat==9) c*=.95; o0=vec4(sqrt(clamp(c,0.,1.)),1.); o1=vec4(n*.5+.5,1.); }`,
+  cardV: `#version 300 es
+    precision highp float; layout(location=0) in vec2 aP; layout(location=4) in vec4 i0; layout(location=5) in vec4 i1; layout(location=6) in vec4 i2; layout(location=7) in vec4 i3; uniform mat4 uVP; uniform float uT;
+    out vec3 vW; out vec2 vU; flat out vec4 vT,vD;
+    void main(){ vec3 r=vec3(i3.y,0.,-i3.x), w=i0.xyz+r*aP.x*i1.x; w.y+=mix(i1.y,i1.z,aP.y); w+=r*sin(uT*1.1+i0.x*.35+i0.z*.22)*.05*aP.y*aP.y; vW=w; vU=vec2((i0.w+(aP.x*.5+.5)*.975+.0125)/8.,(i1.w+aP.y*.975+.0125)/i2.w); vT=vec4(i2.rgb,i3.z); vD=vec4(i3.xy,0.,0.); gl_Position=uVP*vec4(w,1.); }`,
+  cardF: `
+    in vec3 vW; in vec2 vU; flat in vec4 vT,vD; out vec4 o; uniform sampler2D uShA,uShN;
+    void main(){
+      vec4 a=texture(uShA,vU); if(a.a<.28) discard; vec3 c=a.rgb/a.a, m=texture(uShN,vU).rgb/a.a*2.-1.; c*=c; float leaf=step(c.r,c.g*1.02); if(max(vT.r,vT.b)>1.6) c=mix(c,vT.rgb*.30,leaf*sst(.50,.60,texture(uDet,vU*vec2(9.,7.)).r)); else c*=mix(vec3(1.),vT.rgb,leaf);
+      vec3 n=normalize(vec3(m.x*vD.y+m.z*vD.x,m.y,m.z*vD.y-m.x*vD.x)), V=normalize(uCam-vW); float sh=mix(1.,sun(vW+uSun*.8),.6), nl=dot(n,uSun), dif=mix(max(nl,0.),max(nl*.6+.4,0.),.42);
+      vec3 r=c*(mix(uGnd,uAmb,n.y*.5+.5)*(.6+.4*sh)+uSunC*dif*sh); r+=c*uSunC*.8*pow(max(dot(-V,uSun),0.),3.)*sh*.8; o=vec4(enc(haze(r,vW)),sst(.22,.62,a.a));
     }`,
   skyV: `#version 300 es
     layout(location=0) in vec2 aP; out vec2 vP; void main(){ vP=aP; gl_Position=vec4(aP,1.,1.); }`,
@@ -113,7 +154,17 @@ const JUMP_GLSL = {
       c+=uSunC*(pow(s,40.)*.18+pow(s,400.)*.6)*uDisc+(uSunC/max(uSunC.r,.01)*.6+.4)*sst(.99960,.99978,s)*7.*uDisc;
       if(uCloud>0.){ vec2 q=d.xz/(y+.13)*.075+vec2(uT*.0007,0.); float a=texture(uDet,q).r*.62+texture(uDet,q*2.9+.3).r*.26+texture(uDet,q*8.1).r*.12, b=texture(uDet,q+uSun.xz*.02).r*.62+texture(uDet,q*2.9+.3+uSun.xz*.03).r*.26+.06;
         float k=sst(.60-uCloud*.22,.84-uCloud*.22,a)*sst(.0,.14,y); vec3 w=mix(uMid*.9+uAmb*.25,uCloudC,clamp(.5+(a-b)*4.,0.,1.)); c=mix(c,w+uSunC*pow(s,8.)*.35,k*.85); }
-      if(uRidge.a>0.){ float a=atan(d.x,-d.z); for(int i=0;i<3;i++){ float k=float(i), u=a*(.26+.09*k)+k*.37; float h=(texture(uDet,vec2(u,.13+k*.21)).r*.8+texture(uDet,vec2(u*4.1,.5+k*.2)).r*.17+texture(uDet,vec2(u*13.,.7)).r*.05-.30)*uRidge.a*(1.15-k*.30);
+      /* в саду камера обходит круг: горы замкнуты, чтобы на горизонте не было шва */
+      #ifdef GARDEN
+      #define RU(k) (a/6.2831853*(2.+step(1.5,k))+k*.37)
+      #define RT(v) textureLod(uDet,v,0.)
+      #define R2 4.
+      #else
+      #define RU(k) (a*(.26+.09*k)+k*.37)
+      #define RT(v) texture(uDet,v)
+      #define R2 4.1
+      #endif
+      if(uRidge.a>0.){ float a=atan(d.x,-d.z); for(int i=0;i<3;i++){ float k=float(i), u=RU(k); float h=(RT(vec2(u,.13+k*.21)).r*.8+RT(vec2(u*R2,.5+k*.2)).r*.17+RT(vec2(u*13.,.7)).r*.05-.30)*uRidge.a*(1.15-k*.30);
         float e=sst(-.0016,.0016,h-d.y); vec3 r=mix(uRidge.rgb,fogc(d),min(1.,.80-.13*k+.6*(1.-sst(.0,max(h,.001),d.y)))); float sn=uSnow*sst(.0,.05,texture(uDet,vec2(u*9.,d.y*5.+k)).r*.16-(h-d.y)+.03); r=mix(r,r*.4+uCloudC*.55,sn); c=mix(c,r,e); } }
       o=vec4(enc(c),1.);
     }`,
@@ -126,6 +177,9 @@ const JUMP_GLSL = {
     float puff(vec2 p){ return texture(uDet,p*.011+vec2(uT*.0009,0.)).r*.62+texture(uDet,p*.034-vec2(0.,uT*.0014)).r*.27+texture(uDet,p*.11).r*.11; }
     void main(){
       vec2 p=vW.xz; vec3 V=uCam-vW; float dist=length(V); V/=dist; vec2 g=ground(p); float shade=mix(1.,g.y,.7), live=1.;
+      #ifdef GARDEN
+      g.y*=sun(vW); shade*=mix(.45,1.,g.y);
+      #endif
       for(int i=0;i<2;i++){ vec3 q=vW-uFoot[i].xyz; float h=max(-q.y,0.), r=.16+h*.28; shade*=1.-uFoot[i].w*.35/(1.+h*2.)*exp(-dot(q.xz,q.xz)/(r*r)); }
       vec3 res=vec3(0.); float al=1.;
       #if KIND==1 || KIND==2

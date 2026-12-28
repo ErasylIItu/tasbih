@@ -6,3 +6,4 @@ node_modules/
 # собирается скриптом tools/blender/jump_models.py
 *.blend
 *.blend1
+__pycache__/

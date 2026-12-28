@@ -20,7 +20,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /* ---------- хранилище ---------- */
 const store = Object.assign(
-  { lang: 'ru', sound: true, days: {}, total: 0, sessions: 0, counts: {}, targets: {}, reminders: ['08:00', '20:00'], hintSeen: 0,
+  { lang: 'ru', sound: true, days: {}, total: 0, sessions: 0, counts: {}, targets: {}, reminders: ['08:00', '20:00'], hintSeen: 0, garden: 0,
     plan: [['istighfar', 100], ['salawat', 100], ['subhan', 100], ['hamd', 100], ['tahlil', 100]], planDay: '', planDone: {} },
   (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })()
 );
@@ -52,8 +52,8 @@ function streak() {
 const fmt = (n) => n >= 10000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace('.0', '') + 'k' : String(n);
 
 /* ---------- навигация ---------- */
-const CARD_BG = { pass: 'alpine', jumpLotus: 'lotus.jpg', jumpStones: 'stones.jpg', jumpIce: 'ice.jpg', jumpPeaks: 'peaks.jpg', jumpForest: 'wood.jpg', jumpDesert: 'oasis.jpg', prayer: 'mosque', zikr: 'forest', salawat: 'dusk', istighfar: 'falls', morning: 'dawn', evening: 'desert' };
-const CARD_AR = { pass: 'سُبْحَانَ اللَّهِ', jumpLotus: 'الْحَمْدُ لِلَّهِ', jumpStones: 'أَسْتَغْفِرُ اللَّهَ', jumpIce: 'اللَّهُ أَكْبَرُ', jumpPeaks: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', jumpForest: 'لَا إِلَٰهَ إِلَّا اللَّهُ', jumpDesert: 'صَلَاة', prayer: 'سُبْحَانَ اللَّهِ', zikr: 'ذِكْر', salawat: 'صَلَاة', istighfar: 'اِسْتِغْفَار', morning: 'الصَّبَاح', evening: 'الْمَسَاء' };
+const CARD_BG = { garden: 'garden.jpg', pass: 'alpine', jumpLotus: 'lotus.jpg', jumpStones: 'stones.jpg', jumpIce: 'ice.jpg', jumpPeaks: 'peaks.jpg', jumpForest: 'wood.jpg', jumpDesert: 'oasis.jpg', prayer: 'mosque', zikr: 'forest', salawat: 'dusk', istighfar: 'falls', morning: 'dawn', evening: 'desert' };
+const CARD_AR = { garden: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', pass: 'سُبْحَانَ اللَّهِ', jumpLotus: 'الْحَمْدُ لِلَّهِ', jumpStones: 'أَسْتَغْفِرُ اللَّهَ', jumpIce: 'اللَّهُ أَكْبَرُ', jumpPeaks: 'سُبْحَانَ اللَّهِ وَبِحَمْدِهِ', jumpForest: 'لَا إِلَٰهَ إِلَّا اللَّهُ', jumpDesert: 'صَلَاة', prayer: 'سُبْحَانَ اللَّهِ', zikr: 'ذِكْر', salawat: 'صَلَاة', istighfar: 'اِسْتِغْفَار', morning: 'الصَّبَاح', evening: 'الْمَسَاء' };
 
 function go(hash) { location.hash = hash; }
 function back() { if (history.length > 1 && sessionStorage.getItem('nav')) history.back(); else go('#home'); }
@@ -115,7 +115,7 @@ function renderHome() {
     </section>
     <h2 class="sec">${t.live}</h2>
     <nav class="grid" style="margin-bottom:16px">
-      ${['jumpLotus', 'jumpForest', 'jumpIce', 'jumpPeaks', 'jumpStones', 'jumpDesert'].map((id) => card(id, '#seq/' + id, false, t[id + 'Sub'])).join('')}${card('pass', '#seq/prayerPass', true, t.passSub)}
+      ${card('garden', '#seq/garden', true, t.gardenSub)}${['jumpLotus', 'jumpForest', 'jumpIce', 'jumpPeaks', 'jumpStones', 'jumpDesert'].map((id) => card(id, '#seq/' + id, false, t[id + 'Sub'])).join('')}${card('pass', '#seq/prayerPass', true, t.passSub)}
     </nav>
     <nav class="grid">
       ${card('prayer', '#prayer', true, t.prayerSub)}
@@ -125,7 +125,7 @@ function renderHome() {
     </nav>
     <button class="row-btn" type="button" data-go="#remind">${icon('bell')}<div><b>${t.reminders}</b><small>${store.reminders.join(' · ') || t.remindersSub}</small></div>${icon('next')}</button>
     <button class="row-btn" type="button" id="homeSound" aria-pressed="${store.sound}">${icon(store.sound ? 'sound' : 'mute')}<div><b>${t.sound}</b><small>${store.sound ? 'On' : 'Off'}</small></div></button>
-    <p class="note">v12</p>  </div>`;
+    <p class="note">v13</p>  </div>`;
   show('home');
 }
 
@@ -172,17 +172,22 @@ const beads = new Beads($('#beads'));
 const fx = new Fx($('#fx'));
 const pass = new Pass($('#pass')), jump = new Jump($('#jump'));
 jump.onLand = (theme, wet) => Sound.land(theme, wet);
+/* финиковый сад рисует тот же движок */
+const garden = new Garden(jump);
+garden.onGrow = (i) => Sound.land('garden', i);
+garden.onFail = () => { if (S.live === garden) route(); };
 /* модели не скачались (нет сети) — открываем тот же счёт с чётками */
 jump.onFail = () => { if (S.live === jump) route(); };
-window.addEventListener('load', () => setTimeout(() => jump.load(), 1500));
+window.addEventListener('load', () => setTimeout(() => garden.load(), 1500));
 /* сцена, которая рисует себя сама, или null — обычные чётки с фоном */
 function liveScene(name) {
   if (name === 'pass') { pass.setDay(dayKey()); return pass; }
+  if (name === 'garden') return garden.open() ? garden : null;
   if (JUMP_THEMES[name]) return jump.open(name, dayKey()) ? jump : null;
   return null;
 }
 /* шагов дороги пройдено: все прошлые этапы плюс текущий счёт */
-const passPos = () => S.steps.slice(0, S.idx).reduce((a, s) => a + s.n, 0) + S.count;
+const passPos = () => S.id === 'garden' ? store.garden : S.steps.slice(0, S.idx).reduce((a, s) => a + s.n, 0) + S.count;
 const S = { kind: '', id: '', cat: '', steps: [], idx: 0, count: 0, target: 0, locked: false, groups: 1 };
 /* отложенные действия шага (переход, завершение, смена текста): отменяются при уходе, сбросе и новом шаге */
 let stepTimers = [];
@@ -256,8 +261,8 @@ function enterCounter() {
   $('#cDone').hidden = true; S.locked = false;
   S.live = liveScene(S.steps[0].scene);
   /* нет WebGL — тот же счёт на обычном фоне с чётками */
-  if (!S.live) S.steps.forEach((s) => { if (JUMP_THEMES[s.scene]) s.scene = { lotus: 'sea', stones: 'dusk', ice: 'aurora', peaks: 'alpine', forest: 'forest', desert: 'desert' }[s.scene]; });
-  const cl = $('#counter').classList; cl.toggle('live', !!S.live); cl.toggle('pass', S.live === pass); cl.toggle('jump', S.live === jump);
+  if (!S.live) S.steps.forEach((s) => { if (JUMP_THEMES[s.scene] || s.scene === 'garden') s.scene = { garden: 'orchard', lotus: 'sea', stones: 'dusk', ice: 'aurora', peaks: 'alpine', forest: 'forest', desert: 'desert' }[s.scene]; });
+  const cl = $('#counter').classList; cl.toggle('live', !!S.live); cl.toggle('pass', S.live === pass); cl.toggle('jump', S.live === jump || S.live === garden); cl.toggle('garden', S.live === garden);
   show('counter');
   if (S.live) S.live.resize(); else { beads.resize(); fx.resize(); }
   paintChrome(); paintStep(false); startLoop(); keepAwake();
@@ -280,9 +285,10 @@ function tap() {
   Sound.unlock();
   S.count++; addCount(1);
   if (S.kind === 'one') store.counts[S.id] = S.count;
+  if (S.id === 'garden') store.garden++;
   if (S.kind === 'task') store.planDone[S.id] = S.count;
   if (S.live) { S.live.set(passPos()); S.live.tap(); } else { beads.set(S.count, S.target); beads.tap(); }
-  if (S.live !== jump) Sound.click(); haptic(10);
+  if (S.live !== jump && S.live !== garden) Sound.click(); haptic(10);
   const plus = $('#cPlus'); plus.classList.remove('go'); void plus.offsetWidth; plus.classList.add('go');
   const ring = $('#cRing'); ring.classList.add('bump'); setTimeout(() => ring.classList.remove('bump'), 120);
   paintCount();
@@ -290,7 +296,7 @@ function tap() {
   if (S.target > 0 && S.count >= S.target) {
     S.locked = true; ring.classList.add('done'); haptic([30, 50, 30]);
     const last = S.idx >= S.steps.length - 1;
-    last ? Sound.finish() : Sound.chime();
+    last ? Sound.finish() : Sound.chime(); if (last && S.live === garden) garden.finale();
     later(last ? finish : nextStep, last ? (S.live ? 4600 : 1100) : 850);
   } else if (S.target <= 0 && S.count % 33 === 0) { Sound.chime(); haptic([30, 50, 30]); }
 }
@@ -304,6 +310,7 @@ function finish() {
   if (S.kind === 'one') store.counts[S.id] = 0;
   save(true);
   $('#doneTitle').textContent = seq && S.id.startsWith('prayer') ? t.doneTitle : t.doneZikr;
+  $('#doneNote').hidden = S.id !== 'garden'; $('#doneNote').innerHTML = `${esc(t.gardenHadith)}<small>${t.gardenSrc}</small>`;
   if (task) {
     const nx = store.plan.find(([k, n]) => (store.planDone[k] || 0) < n);
     $('#doneTitle').textContent = nx ? t.doneZikr : t.planAllDone;

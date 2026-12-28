@@ -76,17 +76,17 @@ class Jump {
   constructor(canvas) {
     this.cv = canvas; this.gl = null; this.theme = ''; this.day = ''; this.seed = 1; this.world = null;
     this.pos = this.goal = this.rise = this.dip = this.dipV = this.t = 0; this.skip = false;
-    this.q = 1; this.slow = 0; this.level = 0; this.models = null; this.loading = null; this.bad = false; this.W = this.H = 0;
+    this.gen = 0; this.q = 1; this.slow = 0; this.level = 0; this.models = null; this.loading = null; this.bad = false; this.W = this.H = 0;
     this.sim = new Ripples(); this.py = new Float32Array(JUMP_LEN + 2); this.pv = new Float32Array(JUMP_LEN + 2); this.pt = new Float32Array((JUMP_LEN + 2) * 4); this.base = new Float32Array(JUMP_LEN + 2);
-    this.bits = []; this.bitA = new Float32Array(160 * 8); this.fish = []; this.inst = new Float32Array(16 * 7000);
+    this.bits = []; this.bitA = new Float32Array(400 * 8); this.fish = []; this.inst = new Float32Array(16 * 7000);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.gl = null; this.world = null; });
-    canvas.addEventListener('webglcontextrestored', () => { this.world = null; if (this.init() && this.models) this.build(); });
+    canvas.addEventListener('webglcontextrestored', () => { this.world = null; if (this.init() && this.models && this.theme) this.build(); });
   }
   init() {
     if (this.gl) return true;
     const gl = this.cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
     if (!gl || gl.isContextLost()) return false;
-    this.progs = {}; this.gl = gl;
+    this.progs = {}; this.gl = gl; this.gen++;
     try { this.prog('mesh'); } catch (e) { this.gl = null; return false; }
     this.quad = this.vao([[0, this.buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), 2, gl.FLOAT, 8]]);
     this.dots = this.vao([[0, this.buf(new Float32Array(Array.from({ length: 240 * 4 }, () => Math.random()))), 4, gl.FLOAT, 16]]);
@@ -98,11 +98,11 @@ class Jump {
   }
   prog(name, def = '') {
     const key = name + def; if (this.progs[key]) return this.progs[key];
-    const gl = this.gl, G = JUMP_GLSL, [v, f] = { mesh: [G.meshV, G.head + G.meshF], leg: [G.legV, G.head + G.meshF], sky: [G.skyV, G.head + G.skyF], plane: [G.planeV, G.head + def + G.planeF], dot: [G.dotV, G.dotF], bit: [G.bitV, G.bitF] }[name], p = gl.createProgram();
+    const gl = this.gl, G = JUMP_GLSL, [v, f] = { mesh: [G.meshV, G.ver + def + G.head + G.meshF], depth: [G.meshV, G.none], shot: [G.meshV, G.ver + G.head + G.shotF], card: [G.cardV, G.ver + def + G.head + G.cardF], leg: [G.legV, G.ver + G.head + G.meshF], sky: [G.skyV, G.ver + def + G.head + G.skyF], plane: [G.planeV, G.ver + def + G.head + G.planeF], dot: [G.dotV, G.dotF], bit: [G.bitV, G.bitF] }[name], p = gl.createProgram();
     [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([type, src]) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(key + ': ' + gl.getShaderInfoLog(s)); });
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(key + ': ' + gl.getProgramInfoLog(p));
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n.replace('[0]', '')] = gl.getUniformLocation(p, n); }
-    gl.useProgram(p); ['uDet', 'uWav', 'uMap', 'uSim', 'uRef'].forEach((n, i) => { if (u[n]) gl.uniform1i(u[n], i); });
+    gl.useProgram(p); ['uDet', 'uWav', 'uMap', 'uSim', 'uRef', 'uShM', 'uShA', 'uShN'].forEach((n, i) => { if (u[n]) gl.uniform1i(u[n], i); });
     return (this.progs[key] = { p, u });
   }
   buf(data, type) { const gl = this.gl, b = gl.createBuffer(), t = type || gl.ARRAY_BUFFER; gl.bindVertexArray(null); gl.bindBuffer(t, b); gl.bufferData(t, data, gl.STATIC_DRAW); return b; }
@@ -122,20 +122,25 @@ class Jump {
   }
 
   /* модели из Blender: заголовок JSON и упакованные числа, сразу в видеопамять */
-  load() {
-    return this.loading || (this.loading = fetch('models/jump.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => {
+  fetchModels(file) {
+    return fetch('models/' + file).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((buf) => {
       const len = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))), at = 4 + len, out = {};
       for (const [name, e] of Object.entries(head)) {
         if (name === 'jump') { out.jump = { frames: e.frames, m: new Float32Array(buf.slice(at + e.at, at + e.at + e.frames * e.bones * 48)) }; continue; }
         out[name] = { n: e.n, scale: e.scale, ni: e.ni, pos: new Int16Array(buf, at + e.pos, e.n * 4), nor: new Int8Array(buf, at + e.nor, e.n * 4), col: new Uint8Array(buf, at + e.col, e.n * 4), idx: new Uint16Array(buf, at + e.idx, e.ni),
           extra: e.bud !== undefined ? new Int16Array(buf, at + e.bud, e.n * 4) : e.skin !== undefined ? new Uint8Array(buf, at + e.skin, e.n * 4) : null };
       }
-      this.models = out; if (this.gl && this.theme) this.build();
+      return out;
+    });
+  }
+  load() {
+    return this.loading || (this.loading = this.fetchModels('jump.bin').then((out) => {
+      this.models = Object.assign(out, this.extra); if (this.gl && this.theme) this.build();
     }).catch(() => { this.loading = null; this.bad = true; if (this.onFail) this.onFail(); }));
   }
   /* сетка модели; копии (место, поворот, размер, оттенок) приходят из общего буфера */
   getMesh(name) {
-    if (this.mesh[name]) return this.mesh[name];
+    if (!this.mesh) this.mesh = {}; if (this.mesh[name]) return this.mesh[name];
     const gl = this.gl, M = this.models[name], leg = name === 'legs', L = [[0, this.buf(M.pos), 4, gl.SHORT, 8], [1, this.buf(M.nor), 4, gl.BYTE, 4, 0, true], [2, this.buf(M.col), 4, gl.UNSIGNED_BYTE, 4, 0, true]];
     if (M.extra) L.push([3, this.buf(M.extra), 4, leg ? gl.UNSIGNED_BYTE : gl.SHORT, leg ? 4 : 8]);
     const a = this.vao(L, this.buf(M.idx, gl.ELEMENT_ARRAY_BUFFER));
@@ -143,6 +148,15 @@ class Jump {
     return (this.mesh[name] = { a, n: M.ni, scale: M.scale, bud: !leg && M.extra ? 1 : 0 });
   }
 
+  /* картинка для отражения нужного размера */
+  target(wd, h) {
+    const gl = this.gl, o = this.ref;
+    if (!o || o.w !== wd || o.h !== h) {
+      if (o) { gl.deleteTexture(o.t); gl.deleteRenderbuffer(o.d); gl.deleteFramebuffer(o.f); } const n = (this.ref = { w: wd, h, t: gl.createTexture(), d: gl.createRenderbuffer(), f: gl.createFramebuffer() });
+      gl.bindTexture(gl.TEXTURE_2D, n.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, wd, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, n.d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, wd, h); gl.bindFramebuffer(gl.FRAMEBUFFER, n.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, n.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, n.d); gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+  }
   /* true — сцену можно показывать; false — телефон без WebGL2 */
   open(theme, day) {
     if (this.bad) { this.bad = false; return false; }
@@ -173,7 +187,6 @@ class Jump {
 
   /* ---------- мир ---------- */
   build() {
-    if (!this.mesh) this.mesh = {};
     const gl = this.gl, T = JUMP_THEMES[this.theme], H = (i, s) => this.hash(i, s), D = JUMP_D, sets = {}, theme = this.theme, W = this.world = { sets }, trees = [];
     const add = (m, x, y, z, rot, sx, sy, o = {}) => { const c = o.c || [1, 1, 1]; (sets[m] || (sets[m] = [])).push([x, y, z, rot, sx, sy, o.b ?? -999, H(x * 3.1 + z, 99), c[0], c[1], c[2], H(z * 1.7 + x, 98), 0, 0, o.pad ?? -1, 0]); };
     const pinks = [[1, 0.86, 0.84], [0.97, 0.33, 0.50], [0.90, 0.42, 0.66], [1, 0.80, 0.34]], shadeOf = (i, s, k = 0.3) => { const v = 1 - k / 2 + H(i, s) * k; return [v * (0.94 + H(i, s + 1) * 0.14), v, v * (0.9 + H(i, s + 2) * 0.15)]; };
@@ -318,6 +331,9 @@ class Jump {
       q.x += Math.sin(q.a) * q.v * dt; q.z -= Math.cos(q.a) * q.v * dt; if (q.z > gz + 2 || q.z < gz - 26) { q.z = gz - 9 - Math.random() * 12; q.x = this.river(q.z) + (Math.random() - 0.5) * 6; }
     }
     this.rise += ((this.pos >= JUMP_LEN ? 1 : 0) - this.rise) * (1 - Math.exp(-dt * 1.3));
+    this.pace(dt);
+  }
+  pace(dt) {
     /* телефон не успевает — упрощаем картинку, а не плавность: чёткость, отражения, снова чёткость */
     this.slow = this.slow * 0.97 + (dt > 0.026 ? 1 : 0) * 0.03;
     if (this.slow > 0.6 && this.level < 5 && this.t > 2) { this.level++; this.slow = 0; if (this.level !== 3) { this.q *= 0.82; this.resize(); } }
@@ -420,12 +436,8 @@ class Jump {
 
     /* отражение: тот же мир вверх ногами в маленькую картинку */
     if (mirror) {
-      const h = Math.round(Math.min(this.cv.height * 0.5, this.level > 1 ? 420 : 720)), wd = Math.round((h * this.cv.width) / this.cv.height), o = this.ref;
-      if (!o || o.w !== wd || o.h !== h) {
-        if (o) { gl.deleteTexture(o.t); gl.deleteRenderbuffer(o.d); gl.deleteFramebuffer(o.f); } const n = (this.ref = { w: wd, h, t: gl.createTexture(), d: gl.createRenderbuffer(), f: gl.createFramebuffer() });
-        gl.bindTexture(gl.TEXTURE_2D, n.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, wd, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-        gl.bindRenderbuffer(gl.RENDERBUFFER, n.d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, wd, h); gl.bindFramebuffer(gl.FRAMEBUFFER, n.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, n.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, n.d); gl.bindTexture(gl.TEXTURE_2D, null);
-      }
+      const h = Math.round(Math.min(this.cv.height * 0.5, this.level > 1 ? 420 : 720)), wd = Math.round((h * this.cv.width) / this.cv.height);
+      this.target(wd, h);
       const V = new Float32Array(VP); for (let k = 0; k < 4; k++) { V[12 + k] += 2 * T.plane * VP[4 + k]; V[4 + k] = -VP[4 + k]; }
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.ref.f); gl.viewport(0, 0, this.ref.w, this.ref.h); gl.clear(gl.DEPTH_BUFFER_BIT);
       solid(V, flip, 1, back); sky(V, flip, 1, [F[0], -F[1], F[2]], [U[0], -U[1], U[2]]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);

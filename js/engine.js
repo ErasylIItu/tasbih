@@ -45,6 +45,8 @@ const Sound = {
   land(theme, wet) {
     if (!this.on || !this.ctx) return;
     const p = 0.94 + Math.random() * 0.12;
+    /* сад: каждая пальма — следующая нота мягкой пентатоники */
+    if (theme === 'garden') { const f = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3][[0, 2, 4, 3, 5, 4, 6, 7, 5, 3, 4, 2, 3, 1, 2, 0][wet % 16]]; this.tone(f, 0.9, 0.16, 'sine'); this.tone(f * 2, 0.5, 0.05, 'sine', 0.01); this.noise(0.09, 0.10, 900 * p); return; }
     if (theme === 'ice') { this.tone(210 * p, 0.10, 0.22, 'sine', 0, 120 * p); this.noise(0.10, 0.26, 2600 * p); }
     else if (theme === 'forest') { this.tone(190 * p, 0.09, 0.34, 'triangle', 0, 120 * p); this.noise(0.04, 0.2, 700 * p); }
     else if (theme === 'desert' && !wet) { this.tone(120 * p, 0.10, 0.22, 'sine', 0, 70 * p); this.noise(0.12, 0.26, 900 * p); }

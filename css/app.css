@@ -177,6 +177,7 @@ main.screen::before { content: ''; position: fixed; inset: 0; z-index: -1; backg
 /* финальная карточка */
 .c-done { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(4, 10, 12, .58); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fade var(--t-med) ease; }
 .c-done[hidden] { display: none; }
+.done-note { margin: 0 0 18px; color: var(--muted); font-size: 15px; } .done-note[hidden] { display: none; } .done-note small { display: block; margin-top: 4px; font-size: 13px; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .done-card { width: 100%; max-width: 380px; padding: 22px 20px 20px; text-align: center; border-radius: 22px; background: rgba(18, 26, 30, .9); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: card-in 460ms var(--ease); }
 @keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
@@ -227,6 +228,9 @@ main.screen::before { content: ''; position: fixed; inset: 0; z-index: -1; backg
 #counter.jump .c-ring { top: calc(50% - 100px); width: 76px; height: 76px; margin-left: -38px; }
 #counter.jump .ring-num strong { font-size: 27px; } #counter.jump .ring-num strong.big { font-size: 21px; }
 #counter.jump .c-scrim { background: linear-gradient(180deg, rgba(4, 12, 24, .4), rgba(4, 12, 24, .26) 36%, rgba(4, 12, 24, 0) 50%, rgba(4, 12, 24, 0) 86%, rgba(4, 12, 24, .4)); }
+/* в саду за текстом листья и финики: мягкая тень только под словами */
+#counter.garden .c-scrim { background: radial-gradient(120% 25% at 50% 20%, rgba(4, 12, 18, .66), rgba(4, 12, 18, .5) 45%, rgba(4, 12, 18, 0)), linear-gradient(180deg, rgba(4, 12, 24, .34), rgba(4, 12, 24, 0) 46%, rgba(4, 12, 24, 0) 88%, rgba(4, 12, 24, .34)); }
+#counter.garden .c-text p { text-shadow: 0 1px 3px rgba(0, 0, 0, .8), 0 2px 16px rgba(0, 0, 0, .7); }
 #counter.jump .c-dots, #counter.jump .c-plus { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .c-bg { animation: none; }
